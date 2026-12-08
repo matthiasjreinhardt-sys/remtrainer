@@ -90,6 +90,7 @@ function renderLogin() {
 
 function renderStart() {
   const modules = Object.values(Game.modules).filter((m) => Game.state.subjectTracks.includes(m.subjectTrack));
+  const resources = Game.resources.filter((r) => Game.state.subjectTracks.includes(r.subjectTrack));
   appEl.innerHTML = `
     <div class="admin-panel my-score-panel">
       <p class="my-score-label">Deine aktuelle Punktzahl</p>
@@ -136,12 +137,37 @@ function renderStart() {
     </div>
     `
     }
+
+    ${
+      resources.length === 0
+        ? ""
+        : `
+    <h2>Werkstätten &amp; Materialien</h2>
+    <div class="module-grid">
+      ${resources
+        .map(
+          (r) => `
+        <div class="module-card">
+          <h3>${r.title}</h3>
+          <p>${r.description}</p>
+          <button data-resource="${r.url}">Öffnen</button>
+        </div>`
+        )
+        .join("")}
+    </div>
+    `
+    }
   `;
   appEl.querySelectorAll("[data-module]").forEach((btn) => {
     btn.addEventListener("click", () => {
       Game.state.moduleId = btn.dataset.module;
       Game.state.screen = "levels";
       render();
+    });
+  });
+  appEl.querySelectorAll("[data-resource]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      window.open(btn.dataset.resource, "_blank", "noopener");
     });
   });
 

@@ -1,0 +1,739 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Algorithmus-Werkstatt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  /* ============================================================
+     Layout: header with tab nav, one visible panel per algorithm.
+     Each panel = stage (bars or graph) + explanation + controls + state readout.
+     ============================================================ */
+  :root{
+    --bg:#f3f5f8;
+    --surface:#ffffff;
+    --surface-2:#eceff4;
+    --fg:#1b2430;
+    --muted:#5b6676;
+    --border:#dbe1e9;
+    --accent:#1f4e78;
+    --accent-ink:#ffffff;
+    --accent-soft:#dce6f1;
+    --amber:#b8860b;
+    --amber-soft:#fdf1d6;
+    --red:#b23a2f;
+    --red-soft:#f8dfdb;
+    --green:#2f7d4f;
+    --green-soft:#dcefe3;
+    --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+    --display:'Space Grotesk',Inter,sans-serif;
+    --body-font:'Inter',sans-serif;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#121820;
+      --surface:#1a2330;
+      --surface-2:#212c3b;
+      --fg:#e8edf4;
+      --muted:#93a2b6;
+      --border:#2c3a4b;
+      --accent:#6ea6db;
+      --accent-ink:#0d1620;
+      --accent-soft:#223549;
+      --amber:#e0b84a;
+      --amber-soft:#3a3118;
+      --red:#e2766a;
+      --red-soft:#3d211e;
+      --green:#6fc695;
+      --green-soft:#1c3327;
+      color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#121820;
+    --surface:#1a2330;
+    --surface-2:#212c3b;
+    --fg:#e8edf4;
+    --muted:#93a2b6;
+    --border:#2c3a4b;
+    --accent:#6ea6db;
+    --accent-ink:#0d1620;
+    --accent-soft:#223549;
+    --amber:#e0b84a;
+    --amber-soft:#3a3118;
+    --red:#e2766a;
+    --red-soft:#3d211e;
+    --green:#6fc695;
+    --green-soft:#1c3327;
+    color-scheme:dark;
+  }
+
+  *{box-sizing:border-box;}
+  body{
+    background:var(--bg);
+    color:var(--fg);
+    font-family:var(--body-font);
+    padding-left:max(16px, env(safe-area-inset-left,0px));
+    padding-right:max(16px, env(safe-area-inset-right,0px));
+    padding-block:28px 48px;
+  }
+  .wrap{max-width:760px;margin:0 auto;}
+
+  header.page{margin-bottom:22px;}
+  header.page h1{
+    font-family:var(--display);
+    font-size:clamp(1.5rem,4vw,2.05rem);
+    font-weight:700;
+    margin:0 0 6px;
+    letter-spacing:-0.01em;
+    text-wrap:balance;
+  }
+  header.page p{
+    margin:0;
+    color:var(--muted);
+    font-size:0.95rem;
+    max-width:60ch;
+  }
+
+  nav.tabs{
+    display:flex;
+    gap:6px;
+    margin:22px 0 18px;
+    border-bottom:1px solid var(--border);
+    overflow-x:auto;
+  }
+  nav.tabs button{
+    font-family:var(--display);
+    font-weight:600;
+    font-size:0.95rem;
+    color:var(--muted);
+    background:none;
+    border:none;
+    padding:10px 4px;
+    margin-right:18px;
+    cursor:pointer;
+    border-bottom:2px solid transparent;
+    white-space:nowrap;
+  }
+  nav.tabs button:hover{color:var(--fg);}
+  nav.tabs button[aria-selected="true"]{
+    color:var(--accent);
+    border-bottom-color:var(--accent);
+  }
+
+  section.panel{display:flex;flex-direction:column;gap:18px;}
+  section.panel[hidden]{display:none;}
+
+  .card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:20px;
+  }
+
+  /* ---------- stage (visualization) ---------- */
+  .stage{
+    min-height:220px;
+    display:flex;
+    align-items:flex-end;
+    justify-content:center;
+  }
+  .bars{
+    display:flex;
+    align-items:flex-end;
+    gap:clamp(6px,2vw,16px);
+    width:100%;
+    height:200px;
+  }
+  .bar-slot{
+    flex:1 1 0;
+    min-width:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:flex-end;
+    height:100%;
+    gap:6px;
+  }
+  .bar{
+    width:100%;
+    max-width:64px;
+    border-radius:6px 6px 3px 3px;
+    background:var(--accent-soft);
+    border:1.5px solid var(--accent);
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    padding-top:4px;
+    font-family:var(--mono);
+    font-weight:600;
+    font-size:0.85rem;
+    color:var(--accent);
+    transition:height .35s ease, background .25s ease, border-color .25s ease, color .25s ease;
+  }
+  .bar-slot .idx{font-family:var(--mono);font-size:0.72rem;color:var(--muted);}
+  .bar.is-compare{background:var(--amber-soft);border-color:var(--amber);color:var(--amber);}
+  .bar.is-swap{background:var(--red-soft);border-color:var(--red);color:var(--red);}
+  .bar.is-locked{background:var(--green-soft);border-color:var(--green);color:var(--green);}
+  .bar.is-pivot{box-shadow:0 0 0 3px var(--accent-soft) inset;}
+
+  /* ---------- dijkstra graph ---------- */
+  .graph-svg{width:100%;height:auto;display:block;}
+  .edge-line{stroke:var(--border);stroke-width:2.5;}
+  .edge-line.active{stroke:var(--amber);stroke-width:3.5;}
+  .edge-line.in-path{stroke:var(--red);stroke-width:4;}
+  .edge-label{
+    font-family:var(--mono);
+    font-size:12px;
+    fill:var(--muted);
+  }
+  .node-circle{
+    fill:var(--surface);
+    stroke:var(--accent);
+    stroke-width:2.5;
+  }
+  .node-circle.is-start{fill:var(--accent);stroke:var(--accent);}
+  .node-circle.is-marked{fill:var(--green-soft);stroke:var(--green);}
+  .node-circle.is-current{fill:var(--amber-soft);stroke:var(--amber);stroke-width:3.5;}
+  .node-circle.in-path{fill:var(--red-soft);stroke:var(--red);stroke-width:3.5;}
+  .node-label{
+    font-family:var(--display);
+    font-weight:600;
+    font-size:15px;
+    fill:var(--fg);
+    text-anchor:middle;
+    dominant-baseline:central;
+  }
+  .node-label.is-start{fill:var(--accent-ink);}
+  .dist-row{
+    display:grid;
+    gap:1px;
+    background:var(--border);
+    border:1px solid var(--border);
+    border-radius:10px;
+    overflow:hidden;
+    margin-top:14px;
+    font-family:var(--mono);
+    font-size:0.82rem;
+  }
+  .dist-cell{
+    background:var(--surface);
+    padding:8px 4px;
+    text-align:center;
+  }
+  .dist-cell.head{
+    background:var(--surface-2);
+    font-family:var(--display);
+    font-weight:600;
+    color:var(--muted);
+  }
+  .dist-cell.marked{color:var(--green);font-weight:600;}
+  .dist-cell.current{color:var(--amber);font-weight:600;}
+
+  /* ---------- explanation ---------- */
+  .explain{
+    font-size:1rem;
+    line-height:1.55;
+    min-height:3.3em;
+  }
+  .explain b{color:var(--accent);}
+  .step-kind{
+    display:inline-block;
+    font-family:var(--display);
+    font-size:0.72rem;
+    font-weight:600;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    color:var(--muted);
+    background:var(--surface-2);
+    border-radius:999px;
+    padding:3px 10px;
+    margin-bottom:10px;
+  }
+  .step-kind.done{color:var(--green);background:var(--green-soft);}
+
+  /* ---------- controls ---------- */
+  .controls{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .controls button{
+    font-family:var(--display);
+    font-weight:600;
+    font-size:0.9rem;
+    border:1px solid var(--border);
+    background:var(--surface-2);
+    color:var(--fg);
+    border-radius:8px;
+    padding:9px 14px;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .controls button:hover:not(:disabled){border-color:var(--accent);color:var(--accent);}
+  .controls button:disabled{opacity:0.4;cursor:default;}
+  .controls button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);}
+  .controls .progress{
+    font-family:var(--mono);
+    font-size:0.82rem;
+    color:var(--muted);
+    margin-left:auto;
+    white-space:nowrap;
+  }
+  .scrub{width:100%;accent-color:var(--accent);}
+
+  .meta{
+    display:flex;
+    justify-content:space-between;
+    gap:12px;
+    font-size:0.85rem;
+    color:var(--muted);
+    flex-wrap:wrap;
+  }
+  .meta code{font-family:var(--mono);background:var(--surface-2);padding:2px 6px;border-radius:5px;}
+
+  footer.page{
+    margin-top:30px;
+    font-size:0.8rem;
+    color:var(--muted);
+    text-align:center;
+  }
+
+  @media (max-width:480px){
+    .bar-slot .idx{display:none;}
+    .controls .progress{width:100%;order:10;margin-left:0;text-align:center;}
+  }
+</style>
+
+<meta name="color-scheme" content="light dark">
+<div class="wrap">
+  <header class="page">
+    <h1>Algorithmus-Werkstatt</h1>
+    <p>Bubblesort, Selectionsort und der Dijkstra-Algorithmus – Schritt für Schritt, zum Nachvollziehen vor dem Leistungsnachweis.</p>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-btn-bubble" aria-selected="true">Bubblesort</button>
+    <button role="tab" id="tab-btn-selection" aria-selected="false">Selectionsort</button>
+    <button role="tab" id="tab-btn-dijkstra" aria-selected="false">Dijkstra</button>
+  </nav>
+
+  <!-- ===================== BUBBLESORT ===================== -->
+  <section class="panel" id="panel-bubble">
+    <div class="card stage"><div class="bars" id="bubble-bars"></div></div>
+    <div class="card">
+      <span class="step-kind" id="bubble-kind">Start</span>
+      <div class="explain" id="bubble-explain"></div>
+    </div>
+    <div class="card">
+      <div class="controls">
+        <button id="bubble-reset" title="Zurück zum Anfang">⏮</button>
+        <button id="bubble-back">◀ Zurück</button>
+        <button id="bubble-fwd" class="primary">Weiter ▶</button>
+        <button id="bubble-end" title="Zum Ende springen">⏭</button>
+        <span class="progress" id="bubble-progress"></span>
+      </div>
+      <input type="range" class="scrub" id="bubble-scrub" min="0" max="0" value="0">
+    </div>
+    <div class="meta">
+      <span>Liste: <code>zahlen = [7, 3, 9, 2, 5]</code></span>
+      <span id="bubble-compares"></span>
+    </div>
+  </section>
+
+  <!-- ===================== SELECTIONSORT ===================== -->
+  <section class="panel" id="panel-selection" hidden>
+    <div class="card stage"><div class="bars" id="selection-bars"></div></div>
+    <div class="card">
+      <span class="step-kind" id="selection-kind">Start</span>
+      <div class="explain" id="selection-explain"></div>
+    </div>
+    <div class="card">
+      <div class="controls">
+        <button id="selection-reset" title="Zurück zum Anfang">⏮</button>
+        <button id="selection-back">◀ Zurück</button>
+        <button id="selection-fwd" class="primary">Weiter ▶</button>
+        <button id="selection-end" title="Zum Ende springen">⏭</button>
+        <span class="progress" id="selection-progress"></span>
+      </div>
+      <input type="range" class="scrub" id="selection-scrub" min="0" max="0" value="0">
+    </div>
+    <div class="meta">
+      <span>Liste: <code>zahlen = [6, 1, 8, 3, 4]</code></span>
+      <span id="selection-compares"></span>
+    </div>
+  </section>
+
+  <!-- ===================== DIJKSTRA ===================== -->
+  <section class="panel" id="panel-dijkstra" hidden>
+    <div class="card stage">
+      <svg class="graph-svg" id="dijkstra-svg" viewBox="0 0 400 230"></svg>
+    </div>
+    <div class="card">
+      <span class="step-kind" id="dijkstra-kind">Start</span>
+      <div class="explain" id="dijkstra-explain"></div>
+      <div class="dist-row" id="dijkstra-table" style="grid-template-columns:repeat(6,1fr);"></div>
+    </div>
+    <div class="card">
+      <div class="controls">
+        <button id="dijkstra-reset" title="Zurück zum Anfang">⏮</button>
+        <button id="dijkstra-back">◀ Zurück</button>
+        <button id="dijkstra-fwd" class="primary">Weiter ▶</button>
+        <button id="dijkstra-end" title="Zum Ende springen">⏭</button>
+        <span class="progress" id="dijkstra-progress"></span>
+      </div>
+      <input type="range" class="scrub" id="dijkstra-scrub" min="0" max="0" value="0">
+    </div>
+    <div class="meta">
+      <span>Start: <code>P</code> · Ziel: <code>T</code></span>
+      <span id="dijkstra-info"></span>
+    </div>
+  </section>
+
+  <footer class="page">Informatik 11 (spätbeginnend) · Vorbereitung Leistungsnachweis</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============================================================
+     1. ALGORITHM ENGINES — build a full list of micro-steps.
+     Each step carries everything its renderer needs, so the
+     renderer never re-derives state from the array.
+     ============================================================ */
+
+  function buildBubbleSteps(initial){
+    const a = initial.slice();
+    const n = a.length;
+    const steps = [];
+    let passesDone = 0;
+    steps.push({kind:'Start', array:a.slice(), locked:0, text:`Start: <b>zahlen = [${a.join(', ')}]</b>. Bubblesort vergleicht benachbarte Elemente und vertauscht sie bei Bedarf.`});
+    for (let durchgang=0; durchgang<n-1; durchgang++){
+      const limit = n-1-durchgang;
+      for (let i=0;i<limit;i++){
+        const j=i+1, vi=a[i], vj=a[j];
+        steps.push({kind:`Durchgang ${durchgang+1}`, array:a.slice(), i, j, locked:passesDone,
+          text:`Vergleiche <b>zahlen[${i}]=${vi}</b> und <b>zahlen[${j}]=${vj}</b>.`});
+        if (vi > vj){
+          a[i]=vj; a[j]=vi;
+          steps.push({kind:`Durchgang ${durchgang+1}`, array:a.slice(), i, j, swapped:true, locked:passesDone,
+            text:`${vi} &gt; ${vj} → <b>vertauschen</b>: swap(zahlen, ${i}, ${j}).`});
+        } else {
+          steps.push({kind:`Durchgang ${durchgang+1}`, array:a.slice(), i, j, locked:passesDone,
+            text:`${vi} ≤ ${vj} → keine Vertauschung nötig.`});
+        }
+      }
+      passesDone++;
+      steps.push({kind:`Durchgang ${durchgang+1}`, array:a.slice(), locked:passesDone,
+        text:`Durchgang ${durchgang+1} abgeschlossen – Index ${n-passesDone} steht jetzt endgültig fest.`});
+    }
+    steps.push({kind:'Fertig', array:a.slice(), locked:n, done:true, text:`Fertig! Sortierte Liste: <b>[${a.join(', ')}]</b>.`});
+    return steps;
+  }
+
+  function buildSelectionSteps(initial){
+    const a = initial.slice();
+    const n = a.length;
+    const steps = [];
+    steps.push({kind:'Start', array:a.slice(), locked:0, text:`Start: <b>zahlen = [${a.join(', ')}]</b>. Selectionsort sucht in jedem Schritt das kleinste Element im unsortierten Teil.`});
+    for (let i=0;i<n-1;i++){
+      let minIndex=i;
+      steps.push({kind:`Schritt ${i+1}`, array:a.slice(), i, minIndex, locked:i,
+        text:`Suche das kleinste Element ab Index ${i}. Bisheriges Minimum: <b>zahlen[${i}]=${a[i]}</b>.`});
+      for (let j=i+1;j<n;j++){
+        steps.push({kind:`Schritt ${i+1}`, array:a.slice(), i, j, minIndex, locked:i,
+          text:`Vergleiche <b>zahlen[${j}]=${a[j]}</b> mit aktuellem Minimum zahlen[${minIndex}]=${a[minIndex]}.`});
+        if (a[j] < a[minIndex]){
+          minIndex = j;
+          steps.push({kind:`Schritt ${i+1}`, array:a.slice(), i, j, minIndex, newMin:true, locked:i,
+            text:`Neues Minimum gefunden: <b>zahlen[${j}]=${a[j]}</b>.`});
+        }
+      }
+      if (minIndex !== i){
+        const vi=a[i], vm=a[minIndex];
+        a[i]=vm; a[minIndex]=vi;
+        steps.push({kind:`Schritt ${i+1}`, array:a.slice(), i, minIndex, swapped:true, locked:i+1,
+          text:`Vertausche zahlen[${i}] und zahlen[${minIndex}]: swap(zahlen, ${i}, ${minIndex}).`});
+      } else {
+        steps.push({kind:`Schritt ${i+1}`, array:a.slice(), i, minIndex, locked:i+1,
+          text:`Minimum liegt bereits an Index ${i} – keine Vertauschung nötig.`});
+      }
+    }
+    steps.push({kind:'Fertig', array:a.slice(), locked:n, done:true, text:`Fertig! Sortierte Liste: <b>[${a.join(', ')}]</b>.`});
+    return steps;
+  }
+
+  function buildDijkstraSteps(nodes, edgeList, start, target){
+    const INF = Infinity;
+    const dist = {}, pred = {}, marked = {};
+    nodes.forEach(n=>{dist[n]=INF; pred[n]=null; marked[n]=false;});
+    dist[start]=0;
+    const adj = {}; nodes.forEach(n=>adj[n]=[]);
+    edgeList.forEach(([u,v,w])=>{adj[u].push([v,w]); adj[v].push([u,w]);});
+
+    const steps = [];
+    const snap = () => ({dist:Object.assign({},dist), marked:Object.assign({},marked)});
+    steps.push(Object.assign({kind:'Start'}, snap(), {text:`Start bei <b>${start}</b>: Distanz 0, alle anderen Knoten ∞.`}));
+
+    while (true){
+      let u=null, best=INF;
+      nodes.forEach(n=>{ if(!marked[n] && dist[n]<best){best=dist[n]; u=n;} });
+      if (u===null) break;
+      marked[u]=true;
+      const du = dist[u];
+      steps.push(Object.assign({kind:'Markieren', current:u}, snap(), {text:`Markiere <b>${u}</b> (Distanz ${du}) – diese Distanz steht jetzt endgültig fest.`}));
+      adj[u].forEach(([v,w])=>{
+        if (marked[v]) return;
+        const cand = du + w;
+        const old = dist[v];
+        if (cand < old){
+          dist[v]=cand; pred[v]=u;
+          steps.push(Object.assign({kind:'Prüfen', current:u, edgeTo:v}, snap(), {
+            text:`Prüfe <b>${v}</b> über ${u}: ${du} + ${w} = ${cand} ${old===INF?'< ∞':'< '+old} → aktualisieren auf ${cand} (Vorgänger ${u}).`}));
+        } else {
+          steps.push(Object.assign({kind:'Prüfen', current:u, edgeTo:v}, snap(), {
+            text:`Prüfe <b>${v}</b> über ${u}: ${du} + ${w} = ${cand} ≥ ${old===INF?'∞':old} → keine Verbesserung.`}));
+        }
+      });
+    }
+
+    // path reconstruction
+    const path = [target];
+    while (pred[path[path.length-1]] !== null && pred[path[path.length-1]] !== undefined){
+      path.push(pred[path[path.length-1]]);
+    }
+    path.reverse();
+    steps.push(Object.assign({kind:'Fertig', done:true, path}, snap(), {
+      text:`Alle Knoten markiert. Kürzester Weg ${start} → ${target}: <b>${path.join(' → ')}</b>, Länge ${dist[target]}.`}));
+
+    return {steps, finalDist:dist, finalPred:pred};
+  }
+
+  /* ============================================================
+     2. DATA — same examples already used on the printed worksheet.
+     ============================================================ */
+
+  const bubbleSteps = buildBubbleSteps([7,3,9,2,5]);
+  const selectionSteps = buildSelectionSteps([6,1,8,3,4]);
+
+  const dijkstraNodes = ['P','Q','R','S','T'];
+  const dijkstraEdges = [['P','Q',5],['P','R',2],['Q','R',1],['Q','S',4],['R','S',7],['R','T',9],['S','T',3]];
+  const dijkstraPos = {P:[40,140], Q:[160,35], R:[160,205], S:[290,95], T:[365,175]};
+  const dijkstraResult = buildDijkstraSteps(dijkstraNodes, dijkstraEdges, 'P', 'T');
+  const dijkstraSteps = dijkstraResult.steps;
+
+  /* ============================================================
+     3. GENERIC STEP-PLAYER — wires up one tab's controls.
+     ============================================================ */
+
+  function makePlayer(prefix, steps, onRender){
+    const els = {
+      back: document.getElementById(prefix+'-back'),
+      fwd: document.getElementById(prefix+'-fwd'),
+      reset: document.getElementById(prefix+'-reset'),
+      end: document.getElementById(prefix+'-end'),
+      scrub: document.getElementById(prefix+'-scrub'),
+      progress: document.getElementById(prefix+'-progress'),
+      kind: document.getElementById(prefix+'-kind'),
+      explain: document.getElementById(prefix+'-explain'),
+    };
+    let idx = 0;
+    els.scrub.max = String(steps.length-1);
+
+    function render(){
+      const step = steps[idx];
+      els.kind.textContent = step.kind;
+      els.kind.className = 'step-kind' + (step.done ? ' done' : '');
+      els.explain.innerHTML = step.text;
+      els.progress.textContent = `Schritt ${idx+1} / ${steps.length}`;
+      els.scrub.value = String(idx);
+      els.back.disabled = idx===0;
+      els.reset.disabled = idx===0;
+      els.fwd.disabled = idx===steps.length-1;
+      els.end.disabled = idx===steps.length-1;
+      onRender(step, idx);
+    }
+    function go(i){ idx = Math.max(0, Math.min(steps.length-1, i)); render(); }
+
+    els.back.addEventListener('click', ()=>go(idx-1));
+    els.fwd.addEventListener('click', ()=>go(idx+1));
+    els.reset.addEventListener('click', ()=>go(0));
+    els.end.addEventListener('click', ()=>go(steps.length-1));
+    els.scrub.addEventListener('input', (e)=>go(parseInt(e.target.value,10)));
+
+    render();
+    return {go, get index(){ return idx; }};
+  }
+
+  /* ============================================================
+     4. RENDERERS
+     ============================================================ */
+
+  function renderBars(containerId, arr, step, opts){
+    const el = document.getElementById(containerId);
+    const max = Math.max(...arr, 1);
+    const n = arr.length;
+    if (el.children.length !== n){
+      el.innerHTML = arr.map((_,i)=>`
+        <div class="bar-slot">
+          <div class="bar" data-i="${i}"></div>
+          <span class="idx">${i}</span>
+        </div>`).join('');
+    }
+    arr.forEach((val,i)=>{
+      const bar = el.children[i].querySelector('.bar');
+      bar.style.height = (18 + (val/max)*150) + 'px';
+      bar.textContent = val;
+      bar.className = 'bar';
+      const locked = step.locked||0;
+      const lockedFromRight = opts.lockFromRight ? (i >= n - locked) : (i < locked);
+      if (lockedFromRight) bar.classList.add('is-locked');
+      if (step.i===i || step.j===i) bar.classList.add('is-compare');
+      if (step.swapped && (step.i===i || step.j===i)) bar.classList.add('is-swap');
+      if (opts.pivotKey && step[opts.pivotKey]===i) bar.classList.add('is-pivot');
+    });
+  }
+
+  function bubbleCompareCount(uptoIdx){
+    let c=0;
+    for (let k=0;k<=uptoIdx;k++){ if (bubbleSteps[k].i!==undefined && !bubbleSteps[k].swapped && bubbleSteps[k].kind!=='Fertig') c++; }
+    return c;
+  }
+
+  const bubblePlayer = makePlayer('bubble', bubbleSteps, (step, idx)=>{
+    renderBars('bubble-bars', step.array, step, {lockFromRight:true});
+    let comparisons = 0;
+    for (let k=0;k<=idx;k++){
+      const s = bubbleSteps[k];
+      if (s.i!==undefined && s.j!==undefined && !s.newMin) comparisons++;
+    }
+    document.getElementById('bubble-compares').textContent = `Vergleiche bisher: ${comparisons}`;
+  });
+
+  const selectionPlayer = makePlayer('selection', selectionSteps, (step, idx)=>{
+    renderBars('selection-bars', step.array, step, {lockFromRight:false, pivotKey:'minIndex'});
+    let comparisons = 0;
+    for (let k=0;k<=idx;k++){
+      const s = selectionSteps[k];
+      if (s.j!==undefined && !s.swapped) comparisons++;
+    }
+    document.getElementById('selection-compares').textContent = `Vergleiche bisher: ${comparisons}`;
+  });
+
+  // ---- Dijkstra graph (built once, then updated per step) ----
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.getElementById('dijkstra-svg');
+  function buildGraphSkeleton(){
+    dijkstraEdges.forEach(([u,v,w])=>{
+      const [x1,y1]=dijkstraPos[u], [x2,y2]=dijkstraPos[v];
+      const line = document.createElementNS(svgNS,'line');
+      line.setAttribute('x1',x1); line.setAttribute('y1',y1);
+      line.setAttribute('x2',x2); line.setAttribute('y2',y2);
+      line.setAttribute('class','edge-line');
+      line.dataset.u = u; line.dataset.v = v;
+      svg.appendChild(line);
+    });
+    dijkstraEdges.forEach(([u,v,w])=>{
+      const [x1,y1]=dijkstraPos[u], [x2,y2]=dijkstraPos[v];
+      const mx=(x1+x2)/2, my=(y1+y2)/2;
+      const rect = document.createElementNS(svgNS,'rect');
+      const label = String(w);
+      rect.setAttribute('x', mx-8*label.length*0.3-4);
+      rect.setAttribute('y', my-9);
+      rect.setAttribute('width', 8*label.length*0.6+8);
+      rect.setAttribute('height', 16);
+      rect.setAttribute('rx', 4);
+      rect.setAttribute('fill','var(--surface)');
+      svg.appendChild(rect);
+      const text = document.createElementNS(svgNS,'text');
+      text.setAttribute('x',mx); text.setAttribute('y',my+1);
+      text.setAttribute('text-anchor','middle');
+      text.setAttribute('dominant-baseline','central');
+      text.setAttribute('class','edge-label');
+      text.textContent = label;
+      svg.appendChild(text);
+    });
+    dijkstraNodes.forEach(n=>{
+      const [x,y]=dijkstraPos[n];
+      const circle = document.createElementNS(svgNS,'circle');
+      circle.setAttribute('cx',x); circle.setAttribute('cy',y); circle.setAttribute('r',22);
+      circle.setAttribute('class','node-circle');
+      circle.dataset.node = n;
+      svg.appendChild(circle);
+      const text = document.createElementNS(svgNS,'text');
+      text.setAttribute('x',x); text.setAttribute('y',y);
+      text.setAttribute('class','node-label');
+      text.dataset.node = n;
+      text.textContent = n;
+      svg.appendChild(text);
+    });
+  }
+  buildGraphSkeleton();
+
+  function renderDijkstraTable(step){
+    const table = document.getElementById('dijkstra-table');
+    const cells = ['', ...dijkstraNodes].map(n=>`<div class="dist-cell head">${n||'Knoten'}</div>`).join('') +
+      `<div class="dist-cell head">Dist.</div>` + dijkstraNodes.map(n=>{
+        const d = step.dist[n];
+        const val = d===Infinity ? '∞' : (step.marked[n] ? d+'*' : String(d));
+        const cls = step.marked[n] ? 'marked' : (step.current===n||step.edgeTo===n ? 'current' : '');
+        return `<div class="dist-cell ${cls}">${val}</div>`;
+      }).join('');
+    table.innerHTML = cells;
+  }
+
+  const dijkstraPlayer = makePlayer('dijkstra', dijkstraSteps, (step)=>{
+    svg.querySelectorAll('.edge-line').forEach(line=>{
+      const u=line.dataset.u, v=line.dataset.v;
+      line.classList.remove('active','in-path');
+      if (step.current && step.edgeTo && ((u===step.current&&v===step.edgeTo)||(v===step.current&&u===step.edgeTo))){
+        line.classList.add('active');
+      }
+      if (step.path){
+        for (let k=0;k<step.path.length-1;k++){
+          const a=step.path[k], b=step.path[k+1];
+          if ((u===a&&v===b)||(u===b&&v===a)) line.classList.add('in-path');
+        }
+      }
+    });
+    svg.querySelectorAll('.node-circle').forEach(c=>{
+      const n = c.dataset.node;
+      c.classList.remove('is-start','is-marked','is-current','in-path');
+      const label = svg.querySelector(`.node-label[data-node="${n}"]`);
+      label.classList.remove('is-start');
+      if (n==='P'){ c.classList.add('is-start'); label.classList.add('is-start'); }
+      if (step.marked[n]) c.classList.add('is-marked');
+      if (step.current===n || step.edgeTo===n) c.classList.add('is-current');
+      if (step.path && step.path.includes(n) && step.done) { c.classList.add('in-path'); }
+    });
+    renderDijkstraTable(step);
+    const markedCount = Object.values(step.marked).filter(Boolean).length;
+    document.getElementById('dijkstra-info').textContent = `Markierte Knoten: ${markedCount} / ${dijkstraNodes.length}`;
+  });
+
+  /* ============================================================
+     5. TAB SWITCHING
+     ============================================================ */
+  const tabs = [
+    {btn:'tab-btn-bubble', panel:'panel-bubble'},
+    {btn:'tab-btn-selection', panel:'panel-selection'},
+    {btn:'tab-btn-dijkstra', panel:'panel-dijkstra'},
+  ];
+  tabs.forEach(t=>{
+    document.getElementById(t.btn).addEventListener('click', ()=>{
+      tabs.forEach(o=>{
+        document.getElementById(o.panel).hidden = (o.btn!==t.btn);
+        document.getElementById(o.btn).setAttribute('aria-selected', o.btn===t.btn ? 'true':'false');
+      });
+    });
+  });
+
+})();
+</script>
+
+</body></html>
